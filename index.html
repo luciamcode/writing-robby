@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-<title>和風 執筆ノ間（極・完全双方向逆流版）</title>
+<title>和風 執筆ノ間（RAG・Markdown特化版）</title>
 <style>
     :root {
         --bg-paper: #fcfaf2; --text: #2b2b2b; --bar-bg: #fdfdfd; --border: #dcd3b2;
@@ -13,6 +13,7 @@
         
         --h-proj: 36px;
         --h-head: 44px;
+        --h-md: 36px;
         --h-foot: 50px;
     }
     body.dark-mode {
@@ -41,13 +42,13 @@
     }
     .p-tab {
         padding: 6px 12px; font-size: 13px; color: var(--btn-text); border: 1px solid transparent;
-        border-bottom: none; border-radius: 6px 6px 0 0; margin-right: 2px; cursor: pointer;
+        border-bottom: none; border-radius: 6px 6px 0 0; margin-right: 2px; cursor: pointer; user-select: none;
     }
     .p-tab.active {
         background: var(--bg-paper); color: var(--accent); border-color: var(--border);
         font-weight: bold; position: relative; top: 1px;
     }
-    .p-add-btn { padding: 6px 10px; color: var(--accent); cursor: pointer; font-weight: bold; }
+    .p-add-btn { padding: 6px 12px; color: var(--accent); cursor: pointer; font-weight: bold; font-size: 15px; }
 
     .header {
         height: var(--h-head); display: flex; align-items: center; padding: 0 8px; justify-content: space-between; gap: 4px;
@@ -65,6 +66,21 @@
     }
     .m-btn.active { background: var(--bg-paper); color: var(--accent); font-weight: bold; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
     .count-info { font-size: 10px; color: var(--btn-text); text-align: right; line-height: 1.2; margin-left: 4px; white-space: nowrap; }
+
+    /* Markdownショートカットバー */
+    .md-shortcut-bar {
+        height: var(--h-md); display: flex; align-items: center; gap: 5px;
+        padding: 0 8px; background: rgba(0,0,0,0.02); border-top: 1px dashed var(--border);
+        overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch;
+    }
+    body.dark-mode .md-shortcut-bar { background: rgba(255,255,255,0.03); }
+    .md-sc-btn {
+        padding: 4px 9px; font-size: 12px; font-family: monospace, sans-serif;
+        background: var(--bg-paper); color: var(--accent);
+        border: 1px solid var(--border); border-radius: 4px;
+        cursor: pointer; font-weight: bold; flex-shrink: 0;
+    }
+    .md-sc-btn:active { background: var(--selected); transform: scale(0.96); }
 
     /* 2. メインエリア */
     #mainArea {
@@ -361,14 +377,12 @@
 
 <div class="top-area">
     <div class="project-bar" id="projectBar">
-        <div class="p-tab active">本編</div>
-        <div class="p-add-btn" onclick="addProject()">＋</div>
+        <div class="p-add-btn" onclick="addProject()" title="新しいタブを追加">＋</div>
     </div>
     <div class="header">
         <button id="btn-return-io" class="head-btn" onclick="returnToKotonoha()" style="display:none; background:var(--accent); color:#fff; border:none;">庵に戻る ↩</button>
         
         <button id="btn-open-kotonoha" class="head-btn" onclick="openKotonohaDirect()">庵 🏠</button>
-        <button id="btn-insert-hr" class="head-btn" onclick="insertDivider()" title="区切り線(---)を挿入">＋区切り</button>
         
         <div class="mode-switch">
             <button class="m-btn active" id="btn-mode-list" onclick="setMode('list')">構成</button>
@@ -383,6 +397,17 @@
         <div class="f-btn" onclick="toggleMenu(event)" style="width:34px; flex:none;">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
         </div>
+    </div>
+
+    <!-- ⌨️ Markdown入力ショートカットバー -->
+    <div class="md-shortcut-bar" id="mdShortcutBar">
+        <button class="md-sc-btn" onclick="insertMdLinePrefix('## ')" title="大見出し">## 見出し</button>
+        <button class="md-sc-btn" onclick="insertMdLinePrefix('### ')" title="小見出し">###</button>
+        <button class="md-sc-btn" onclick="insertMdLinePrefix('- ')" title="箇条書き">- 箇条書</button>
+        <button class="md-sc-btn" onclick="wrapMdSelection('[[', ']]')" title="内部リンク（Wikiリンク）">[[ ]]</button>
+        <button class="md-sc-btn" onclick="wrapMdSelection('**', '**')" title="太字">**太字**</button>
+        <button class="md-sc-btn" onclick="insertDivider()" title="エピソード区切り線">---</button>
+        <button class="md-sc-btn" onclick="insertEpTemplate()" title="RAG用エピソード雛形">EP雛形</button>
     </div>
 </div>
 
@@ -476,9 +501,8 @@
                 <button onclick="copyToClipboard()">📋 コピー</button>
                 <button onclick="shareText()">🚀 共有</button>
             </div>
-            <button onclick="exportData('gdoc')" style="background:var(--selected); color:var(--accent); border-color:var(--accent);">📄 GDOC保存（1ファイル）</button>
-            <button onclick="exportData('md')">📝 MD保存（1ファイル）</button>
-            <button onclick="exportData('txt')">💾 TXT保存</button>
+            <button onclick="exportData('md')" style="background:var(--selected); color:var(--accent); border-color:var(--accent);">📝 MD保存（1ファイル）</button>
+            <button onclick="exportData('txt')">💾 TXT保存（1ファイル）</button>
             <button onclick="exportData('opml')">🗂 OPML保存</button>
 
             <!-- ✂️ 区切り線で分割して別ファイル保存（エピソードDB対応） -->
@@ -489,8 +513,8 @@
                     <input type="text" id="splitDelimiter" class="split-delim-input" value="---">
                     <span>形式:</span>
                     <select id="splitExt" class="split-ext-select">
-                        <option value="gdoc" selected>.gdoc</option>
-                        <option value="md">.md</option>
+                        <option value="md" selected>.md</option>
+                        <option value="txt">.txt</option>
                     </select>
                 </div>
                 <div style="font-size:11px; color:var(--btn-text); margin-bottom:8px; line-height:1.4;">
@@ -555,6 +579,7 @@
 <!-- メニューポップアップ -->
 <div class="menu-popup" id="mainMenu">
     <div class="menu-row" onclick="toggleMenu(event)" style="justify-content: flex-end; color: var(--btn-text); font-weight: bold; background: rgba(0,0,0,0.03);">✕ 閉じる</div>
+    <div class="menu-row" onclick="renameCurrentTab()">✏️ 現在のタブ名を変更</div>
     <div class="menu-row" onclick="toggleTransformPanel()">🪄 文章整形（ルール適用）</div>
     <div class="menu-row" onclick="toggleRapidMode()">⚡ ラピッドモード切替</div>
     <div class="menu-row" onclick="toggleDark()">🌙 ダークモード切替</div>
@@ -574,6 +599,7 @@
 const STORAGE_KEY = 'wafu_v4_2';
 let projects = [], currentProjectId = null, currentMode = 'list';
 let undoStack = [], redoStack = [];
+let lastFocusedTextarea = null;
 
 let focusTodayLines = 0;
 let currentFocusColor = "";
@@ -592,11 +618,21 @@ const focusPlaceholders = [
     "息をひとつ、文章にする..."
 ];
 
+// どのテキストエリアが最後にフォーカスされていたか記録（ショートカットボタン用）
+document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.tagName === 'TEXTAREA') {
+        lastFocusedTextarea = e.target;
+    }
+});
+
 window.onload = () => {
     loadProjects();
-    if (projects.length === 0) createProject("本編");
-    
-    switchProject(projects[0].id, true);
+    // 「本編」タブは作らず、空のときはスマートな初期タブ（例: 下書き1）を1つだけ生成
+    if (projects.length === 0) {
+        createProject("下書き1", true);
+    } else {
+        switchProject(projects[0].id, true);
+    }
 
     const params = new URLSearchParams(window.location.search);
     const incomingText = params.get('text');
@@ -622,7 +658,6 @@ window.onload = () => {
     buildTransformPanelButtons();
 };
 
-// 画面を離れる・隠れる直前にも必ず現在のタブを保存
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveProjects();
 });
@@ -630,7 +665,87 @@ window.addEventListener('beforeunload', () => {
     saveProjects();
 });
 
-// ✂️ 区切り線（---）挿入ボタンの動作
+// ==========================================
+// ⌨️ Markdown入力ショートカット群
+// ==========================================
+function getActiveTargetTextarea() {
+    if (currentMode === 'novel') return document.getElementById('novelText');
+    if (currentMode === 'focus') return document.getElementById('focusInput');
+    if (lastFocusedTextarea && document.body.contains(lastFocusedTextarea) && lastFocusedTextarea.classList.contains('row-text')) {
+        return lastFocusedTextarea;
+    }
+    const firstRow = document.querySelector('#rootList .row-text');
+    if (firstRow) return firstRow;
+    const newLi = addNode("", null);
+    return newLi.querySelector('.row-text');
+}
+
+// 行頭に "## " や "- " を挿入・トグル
+function insertMdLinePrefix(prefix) {
+    const ta = getActiveTargetTextarea();
+    if (!ta) return;
+
+    if (currentMode === 'novel') {
+        const start = ta.selectionStart;
+        const val = ta.value;
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        const lineEndIdx = val.indexOf('\n', start);
+        const lineEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+        const currentLine = val.slice(lineStart, lineEnd);
+
+        let newLine = "";
+        if (currentLine.startsWith(prefix)) {
+            newLine = currentLine.slice(prefix.length);
+        } else {
+            newLine = prefix + currentLine.replace(/^(#+\s+|-\s+)/, "");
+        }
+        ta.value = val.slice(0, lineStart) + newLine + val.slice(lineEnd);
+        const cursorPos = lineStart + newLine.length;
+        ta.focus();
+        ta.setSelectionRange(cursorPos, cursorPos);
+    } else {
+        const val = ta.value;
+        if (val.startsWith(prefix)) {
+            ta.value = val.slice(prefix.length);
+        } else {
+            ta.value = prefix + val.replace(/^(#+\s+|-\s+)/, "");
+        }
+        if (typeof resize === 'function') resize(ta);
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+    pushHistory();
+    saveProjects();
+}
+
+// 選択範囲を [[ ]] や ** ** で囲む（未選択時はカーソルを中央へ配置）
+function wrapMdSelection(beforeStr, afterStr) {
+    const ta = getActiveTargetTextarea();
+    if (!ta) return;
+
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const val = ta.value;
+    const selectedText = val.slice(start, end);
+
+    const replacement = beforeStr + selectedText + afterStr;
+    ta.value = val.slice(0, start) + replacement + val.slice(end);
+
+    if (typeof resize === 'function' && ta.classList.contains('row-text')) resize(ta);
+    ta.focus();
+
+    if (selectedText.length > 0) {
+        const newPos = start + replacement.length;
+        ta.setSelectionRange(newPos, newPos);
+    } else {
+        const insidePos = start + beforeStr.length;
+        ta.setSelectionRange(insidePos, insidePos);
+    }
+    pushHistory();
+    saveProjects();
+}
+
+// ✂️ 区切り線（---）挿入
 function insertDivider() {
     const delimInput = document.getElementById('splitDelimiter');
     const divider = (delimInput && delimInput.value.trim()) ? delimInput.value.trim() : "---";
@@ -650,9 +765,7 @@ function insertDivider() {
     } else if (currentMode === 'focus') {
         addNode(divider, null, "");
     } else {
-        // 構成モード：フォーカス中の行があればその直後、なければ末尾に追加
-        const activeEl = document.activeElement;
-        const currentLi = activeEl ? activeEl.closest('.node') : null;
+        const currentLi = (lastFocusedTextarea && lastFocusedTextarea.closest('.node')) ? lastFocusedTextarea.closest('.node') : null;
         const newLi = addNode(divider, null);
         if (currentLi && currentLi.parentElement) {
             currentLi.parentElement.insertBefore(newLi, currentLi.nextSibling);
@@ -663,6 +776,39 @@ function insertDivider() {
         }
         const nextTa = nextLi.querySelector('.row-text');
         if (nextTa) nextTa.focus();
+    }
+    pushHistory();
+    saveProjects();
+}
+
+// 📋 RAG用エピソード雛形のワンタップ挿入
+function insertEpTemplate() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+
+    if (currentMode === 'novel') {
+        const ta = document.getElementById('novelText');
+        const start = ta.selectionStart;
+        const before = ta.value.slice(0, start);
+        const prefix = (before.length > 0 && !before.endsWith('\n')) ? '\n' : '';
+        const tpl = `${prefix}## EP00 タイトル\n- 日付: ${dateStr}\n- あらすじ: \n- タグ: #\n`;
+        ta.value = before + tpl + ta.value.slice(ta.selectionEnd);
+        const titlePos = before.length + prefix.length + 7; // "EP00 " の後ろにカーソル
+        ta.focus();
+        ta.setSelectionRange(titlePos, titlePos + 4);
+    } else {
+        const hLi = addNode("## EP00 タイトル", null);
+        addNode(`- 日付: ${dateStr}`, null);
+        addNode("- あらすじ: ", null);
+        addNode("- タグ: #", null);
+        const ta = hLi.querySelector('.row-text');
+        if (ta) {
+            ta.focus();
+            ta.setSelectionRange(7, 11);
+        }
     }
     pushHistory();
     saveProjects();
@@ -741,7 +887,6 @@ function saveProjects() {
     if (currentProjectId) {
         const p = projects.find(p => p.id === currentProjectId);
         if (p) {
-            // 小説モード編集中の場合は、最新の小説テキストからツリーも同期させてから両方保存
             if (currentMode === 'novel') {
                 const novelVal = document.getElementById('novelText').value;
                 p.novel = novelVal;
@@ -789,18 +934,31 @@ function novelTextToTreeData(txt) {
     return root;
 }
 
-function createProject(name) {
-    saveProjects(); // 新規作成前に現在のタブを確実に保存
+function createProject(name, isInitial = false) {
+    if (!isInitial) saveProjects();
     const newId = 'proj_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-    projects.push({ id: newId, name: name, tree: [{text: "", children:[]}], novel: "", mode: 'list', trash: [], focusTotal: 0 });
+    projects.push({ id: newId, name: name, tree: [{text: "", children:[]}], novel: "", mode: 'novel', trash: [], focusTotal: 0 });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
     renderTabs();
     switchProject(newId, true);
 }
 
 function addProject() { 
-    const name = prompt("タブ名:", "新規"); 
-    if (name && name.trim()) createProject(name.trim()); 
+    const defaultName = `EP${String(projects.length + 1).padStart(3, '0')}`;
+    const name = prompt("新しいタブ名:", defaultName); 
+    if (name && name.trim()) createProject(name.trim(), false); 
+}
+
+function renameCurrentTab() {
+    document.getElementById('mainMenu').classList.remove('show');
+    const p = projects.find(p => p.id === currentProjectId);
+    if (!p) return;
+    const newName = prompt("新しいタブ名:", p.name);
+    if (newName && newName.trim()) {
+        p.name = newName.trim();
+        saveProjects();
+        renderTabs();
+    }
 }
 
 function renderTabs() {
@@ -811,7 +969,8 @@ function renderTabs() {
         const div = document.createElement('div'); 
         div.className = `p-tab ${p.id === currentProjectId ? 'active' : ''}`;
         div.innerText = p.name; 
-        div.onclick = () => switchProject(p.id); 
+        div.onclick = () => switchProject(p.id);
+        div.ondblclick = () => renameCurrentTab();
         bar.appendChild(div);
     });
     bar.appendChild(addBtn);
@@ -832,8 +991,7 @@ function switchProject(id, skipSave = false) {
     buildTree(document.getElementById('rootList'), p.tree || []);
     document.getElementById('novelText').value = p.novel || "";
     
-    // タブ切替時は変換ロジックを挟まずに保存済みモードをそのまま表示
-    applyModeDisplayOnly(p.mode || 'list');
+    applyModeDisplayOnly(p.mode || 'novel');
     renderTabs(); 
     pushHistory();
 }
@@ -865,11 +1023,12 @@ function applyModeDisplayOnly(mode) {
 }
 
 function resetProject() {
+    document.getElementById('mainMenu').classList.remove('show');
     if (!confirm("このタブを削除しますか？")) return;
     projects = projects.filter(p => p.id !== currentProjectId);
     currentProjectId = null;
     if (projects.length === 0) {
-        createProject("本編");
+        createProject("EP001", true);
     } else {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
         switchProject(projects[0].id, true);
@@ -1345,7 +1504,6 @@ function updateCount() {
     document.getElementById('countInfo').innerHTML=`全:${t}<br>選:${s}`;
 }
 
-// 小説モード入力時もリアルタイムで自動保存
 let novelSaveTimer = null;
 function handleNovelInput(){
     updateCount();
@@ -1415,7 +1573,7 @@ function resolveBaseFilename() {
     const p = projects.find(p => p.id === currentProjectId);
     const rawName = (document.getElementById('exportFilename')?.value || "").trim();
     const baseName = rawName || (p ? p.name : "export");
-    const cleanName = baseName.replace(/\.(gdoc|md|txt|opml)$/i, "");
+    const cleanName = baseName.replace(/\.(md|txt|opml)$/i, "");
     return cleanName.replace(/[\\/:*?"<>|]/g, "_");
 }
 
@@ -1423,7 +1581,7 @@ function exportData(type) {
     let c = getExportContent(); 
     if(!c && type!=='opml') return;
     
-    if(type==='md' || type==='gdoc'){ 
+    if(type==='md'){ 
         c = c.split('\n').map(l=>{
             if (/^\s*(#|-|\*|\d+\.|```|---)/.test(l)) return l.trimStart();
             const m=l.match(/^(　+)(.*)/);
@@ -1437,9 +1595,8 @@ function exportData(type) {
     }
 
     const safeName = resolveBaseFilename();
-    const mimeType = (type === 'gdoc') ? "application/octet-stream" : "text/plain;charset=utf-8";
     const a = document.createElement('a'); 
-    a.href = URL.createObjectURL(new Blob([c], { type: mimeType })); 
+    a.href = URL.createObjectURL(new Blob([c], { type: "text/plain;charset=utf-8" })); 
     a.download = `${safeName}.${type}`; 
     a.click();
 }
@@ -1454,7 +1611,7 @@ function exportSplitFiles() {
 
     const delimInput = document.getElementById('splitDelimiter');
     const delimiter = (delimInput && delimInput.value.trim()) ? delimInput.value.trim() : "---";
-    const ext = document.getElementById('splitExt')?.value || "gdoc";
+    const ext = document.getElementById('splitExt')?.value || "md";
     const baseName = resolveBaseFilename();
 
     const escapedDelim = delimiter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1496,8 +1653,7 @@ function exportSplitFiles() {
         }
 
         setTimeout(() => {
-            const mimeType = (ext === 'gdoc') ? "application/octet-stream" : "text/plain;charset=utf-8";
-            const blob = new Blob([formatted + "\n"], { type: mimeType });
+            const blob = new Blob([formatted + "\n"], { type: "text/plain;charset=utf-8" });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = `${fileName}.${ext}`;
